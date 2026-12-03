@@ -118,6 +118,24 @@ func (binaryHandler *HeuristicBinaryHandler) handleBinary(path string) (string, 
 		}
 	}
 
+	pathHash := sha256.Sum256([]byte(path))
+	cacheBase, err := os.UserCacheDir()
+	if err == nil {
+
+		cacheBase = filepath.Join(cacheBase, "lf")
+		cachedPath := filepath.Join(cacheBase, fmt.Sprintf("%x.txt", pathHash))
+		_, err := os.Stat(cachedPath)
+		if err == nil {
+			info, err := os.Stat(path)
+			if err == nil && info.ModTime().Before(cacheRet.modTime) {
+				binaryHandler.cache.setVal(path, CacheEntry{path: cachedPath, modTime: info.ModTime()})
+				return cachedPath, nil
+			}
+		}
+	} else {
+		cacheBase = ""
+	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("error when opening path:\n %w", err)
@@ -163,11 +181,9 @@ func (binaryHandler *HeuristicBinaryHandler) handleBinary(path string) (string, 
 		return "", fmt.Errorf("the specific handler returned a bad path:\n%w", err)
 	}
 
-	base, err := os.UserCacheDir()
-	if err == nil {
-		base = filepath.Join(base, "lf")
-		if err := os.MkdirAll(base, 0o755); err == nil {
-			savePath := filepath.Join(base, fmt.Sprintf("%x.txt", sha256.Sum256([]byte(path))))
+	if strings.TrimSpace(cacheBase) != "" {
+		if err := os.MkdirAll(cacheBase, 0o755); err == nil {
+			savePath := filepath.Join(cacheBase, fmt.Sprintf("%x.txt", sha256.Sum256([]byte(path))))
 
 			os.Rename(ret, savePath)
 			ret = savePath
