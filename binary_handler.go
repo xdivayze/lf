@@ -60,6 +60,11 @@ type HeuristicBinaryHandler struct {
 
 // requires pdftotext
 func pdfHandler(path string) (string, error) {
+	executable := "pdftotext"
+	if _, err := exec.LookPath(executable); err != nil {
+		return "", fmt.Errorf("error occured while looking up the path of pdftotext executable:\n %w", err)
+	}
+
 	base, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
@@ -76,7 +81,6 @@ func pdfHandler(path string) (string, error) {
 		return "", fmt.Errorf("failed to create temporary file:\n%w", err)
 	}
 
-	executable := "pdftotext"
 	args := []string{"-nopgbrk", "-layout", "-enc", "UTF-8", "-f", "1", "-l", "20", path, wpathTmp.Name()}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
@@ -94,7 +98,6 @@ func pdfHandler(path string) (string, error) {
 }
 
 func RegisterHandlers(handler BinaryHandler) error {
-	// TODO check if pdftotext is installed before adding the handler
 	magicPdf := []byte{0x25, 0x50, 0x44, 0x46, 0x2d}
 	pdfEntry := SpecificHandlerEntry{magic: magicPdf, handler: pdfHandler}
 	if !handler.addBinaryType(pdfEntry, true) {
